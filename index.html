@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>RawSave — Your Secure Vault</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --g400:#1D9E75;--g600:#0F6E56;--g900:#04342C;--g50:#E1F5EE;--g100:#9FE1CB;
+  --b50:#E6F1FB;--b600:#185FA5;
+  --a50:#FAEEDA;--a600:#854F0B;
+  --p50:#EEEDFE;--p600:#534AB7;
+  --r50:#FCEBEB;--r600:#A32D2D;
+  --text:#1a1a18;--text2:#5f5e5a;--text3:#999894;
+  --bg:#f7f6f2;--surface:#ffffff;--border:rgba(0,0,0,0.09);--border2:rgba(0,0,0,0.16);
+  --shadow:0 1px 3px rgba(0,0,0,0.08),0 1px 2px rgba(0,0,0,0.04);
+  --radius:10px;--radius-lg:14px;
+}
+@media(prefers-color-scheme:dark){:root{
+  --text:#f0ede8;--text2:#b4b2a9;--text3:#666360;
+  --bg:#141412;--surface:#1e1e1b;--border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.15);
+  --g50:#04342C;--g100:#085041;--b50:#042C53;--a50:#412402;--p50:#26215C;--r50:#501313;
+  --shadow:0 1px 3px rgba(0,0,0,0.3);
+}}
+html,body{height:100%;font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;}
+
+/* LOCK SCREEN */
+#lock-screen{position:fixed;inset:0;background:var(--g900);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:999;transition:opacity 0.4s;}
+#lock-screen.hidden{opacity:0;pointer-events:none;}
+.lock-logo{font-family:'DM Serif Display',serif;font-size:32px;color:#9FE1CB;letter-spacing:-1px;margin-bottom:0.4rem;}
+.lock-logo span{font-style:italic;color:#5DCAA5;}
+.lock-sub{font-size:13px;color:#5DCAA5;margin-bottom:2.5rem;}
+.lock-box{background:rgba(255,255,255,0.06);border:0.5px solid rgba(255,255,255,0.12);border-radius:16px;padding:2rem;width:320px;}
+.lock-box label{font-size:12px;color:#9FE1CB;display:block;margin-bottom:6px;letter-spacing:0.5px;}
+.lock-box input{width:100%;background:rgba(255,255,255,0.08);border:0.5px solid rgba(255,255,255,0.15);border-radius:8px;padding:10px 14px;font-family:'DM Sans',sans-serif;font-size:14px;color:#fff;outline:none;margin-bottom:1rem;}
+.lock-box input::placeholder{color:rgba(255,255,255,0.3);}
+.lock-box input:focus{border-color:#5DCAA5;}
+.lock-btn{width:100%;background:#1D9E75;color:#fff;border:none;border-radius:8px;padding:11px;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:500;cursor:pointer;transition:background 0.2s;}
+.lock-btn:hover{background:#0F6E56;}
+.lock-err{font-size:12px;color:#F09595;margin-top:0.75rem;text-align:center;min-height:18px;}
+.lock-hint{font-size:11px;color:rgba(255,255,255,0.25);text-align:center;margin-top:1rem;}
+
+/* APP SHELL */
+#app{display:flex;height:100vh;overflow:hidden;}
+
+/* SIDEBAR */
+.sidebar{width:220px;flex-shrink:0;background:var(--surface);border-right:0.5px solid var(--border);display:flex;flex-direction:column;padding:1.25rem 0;}
+.sidebar-logo{font-family:'DM Serif Display',serif;font-size:20px;color:var(--text);padding:0 1.25rem;margin-bottom:1.75rem;letter-spacing:-0.5px;}
+.sidebar-logo span{color:var(--g400);}
+.nav-section{font-size:10px;text-transform:uppercase;letter-spacing:1.2px;color:var(--text3);padding:0 1.25rem;margin-bottom:0.4rem;margin-top:0.75rem;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:0.55rem 1.25rem;font-size:13px;font-weight:400;color:var(--text2);cursor:pointer;border-radius:0;transition:background 0.15s,color 0.15s;border-left:2px solid transparent;}
+.nav-item:hover{background:var(--bg);color:var(--text);}
+.nav-item.active{background:var(--g50);color:var(--g600);border-left-color:var(--g400);font-weight:500;}
+.nav-icon{width:18px;height:18px;font-size:14px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.nav-count{margin-left:auto;font-size:11px;background:var(--bg);color:var(--text3);padding:1px 7px;border-radius:99px;border:0.5px solid var(--border);}
+.sidebar-footer{margin-top:auto;padding:1rem 1.25rem;border-top:0.5px solid var(--border);}
+.lock-trigger{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text3);cursor:pointer;padding:6px 0;}
+.lock-trigger:hover{color:var(--text2);}
+
+/* MAIN */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+.topbar{padding:0.85rem 1.5rem;border-bottom:0.5px solid var(--border);display:flex;align-items:center;gap:12px;background:var(--surface);}
+.topbar h1{font-family:'DM Serif Display',serif;font-size:20px;font-weight:400;flex:1;}
+.search-box{display:flex;align-items:center;gap:8px;background:var(--bg);border:0.5px solid var(--border);border-radius:8px;padding:6px 12px;flex:1;max-width:280px;}
+.search-box input{background:none;border:none;outline:none;font-family:'DM Sans',sans-serif;font-size:13px;color:var(--text);width:100%;}
+.search-box input::placeholder{color:var(--text3);}
+.btn{border:0.5px solid var(--border2);background:var(--surface);color:var(--text);border-radius:8px;padding:7px 14px;font-family:'DM Sans',sans-serif;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background 0.15s;}
+.btn:hover{background:var(--bg);}
+.btn-green{background:var(--g400);color:#fff;border-color:var(--g400);}
+.btn-green:hover{background:var(--g600);border-color:var(--g600);}
+.btn-danger{background:var(--r50);color:var(--r600);border-color:transparent;}
+.btn-danger:hover{opacity:0.85;}
+
+.content{flex:1;overflow-y:auto;padding:1.5rem;}
+
+/* VIEWS */
+.view{display:none;}
+.view.active{display:block;}
+
+/* STATS ROW */
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:1.5rem;}
+.stat-card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius);padding:1rem 1.1rem;}
+.stat-card-label{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:4px;}
+.stat-card-val{font-size:22px;font-family:'DM Serif Display',serif;}
+.stat-card-sub{font-size:11px;color:var(--text3);margin-top:2px;}
+
+/* ITEM LIST */
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:0.85rem;}
+.section-title{font-size:14px;font-weight:500;color:var(--text);}
+.item-table{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;}
+.item-row{display:flex;align-items:center;gap:12px;padding:0.75rem 1rem;border-bottom:0.5px solid var(--border);transition:background 0.12s;}
+.item-row:last-child{border-bottom:none;}
+.item-row:hover{background:var(--bg);}
+.item-ico{width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;}
+.item-body{flex:1;min-width:0;}
+.item-name{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.item-meta{font-size:11px;color:var(--text3);margin-top:1px;}
+.item-actions{display:flex;gap:6px;opacity:0;transition:opacity 0.15s;}
+.item-row:hover .item-actions{opacity:1;}
+.icon-btn{background:none;border:0.5px solid var(--border);border-radius:6px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:13px;color:var(--text2);transition:background 0.12s;}
+.icon-btn:hover{background:var(--bg);}
+.icon-btn.del:hover{background:var(--r50);color:var(--r600);border-color:transparent;}
+.tag{font-size:10px;font-weight:500;padding:2px 8px;border-radius:99px;}
+.empty-state{text-align:center;padding:3rem 1rem;color:var(--text3);}
+.empty-icon{font-size:32px;margin-bottom:0.75rem;}
+.empty-msg{font-size:13px;}
+
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;z-index:200;opacity:0;pointer-events:none;transition:opacity 0.2s;}
+.modal-overlay.open{opacity:1;pointer-events:all;}
+.modal{background:var(--surface);border-radius:var(--radius-lg);border:0.5px solid var(--border2);width:440px;max-width:95vw;box-shadow:0 20px 60px rgba(0,0,0,0.15);transform:translateY(8px);transition:transform 0.2s;}
+.modal-overlay.open .modal{transform:translateY(0);}
+.modal-header{padding:1.25rem 1.5rem;border-bottom:0.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.modal-title{font-size:15px;font-weight:500;}
+.modal-close{background:none;border:none;font-size:18px;cursor:pointer;color:var(--text3);line-height:1;}
+.modal-body{padding:1.5rem;}
+.field{margin-bottom:1.1rem;}
+.field label{display:block;font-size:12px;color:var(--text2);margin-bottom:5px;font-weight:500;}
+.field input,.field textarea,.field select{width:100%;background:var(--bg);border:0.5px solid var(--border2);border-radius:8px;padding:9px 12px;font-family:'DM Sans',sans-serif;font-size:13px;color:var(--text);outline:none;transition:border-color 0.15s;}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--g400);}
+.field textarea{resize:vertical;min-height:90px;line-height:1.5;}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.pw-input-wrap{position:relative;}
+.pw-input-wrap input{padding-right:40px;}
+.pw-toggle{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text3);font-size:14px;}
+.pw-strength{height:3px;border-radius:99px;margin-top:5px;transition:width 0.3s,background 0.3s;}
+.modal-footer{padding:1rem 1.5rem;border-top:0.5px solid var(--border);display:flex;justify-content:flex-end;gap:8px;}
+
+/* PASSWORD VIEW */
+.pw-reveal{font-family:'DM Mono',monospace;font-size:12px;background:var(--bg);border:0.5px solid var(--border);border-radius:6px;padding:3px 8px;color:var(--text2);letter-spacing:1px;}
+
+/* DOCUMENT VIEW */
+.doc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;}
+.doc-card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:1rem;cursor:default;transition:border-color 0.15s,transform 0.15s;}
+.doc-card:hover{border-color:var(--border2);transform:translateY(-1px);}
+.doc-card-ico{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;margin-bottom:0.75rem;}
+.doc-card-name{font-size:13px;font-weight:500;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.doc-card-size{font-size:11px;color:var(--text3);}
+.doc-card-actions{display:flex;gap:6px;margin-top:0.75rem;}
+.drop-zone{border:1.5px dashed var(--border2);border-radius:var(--radius-lg);padding:2.5rem;text-align:center;cursor:pointer;transition:background 0.15s,border-color 0.15s;margin-bottom:1.25rem;}
+.drop-zone:hover,.drop-zone.drag-over{background:var(--g50);border-color:var(--g400);}
+.drop-zone-icon{font-size:28px;margin-bottom:0.5rem;}
+.drop-zone-text{font-size:13px;color:var(--text2);}
+.drop-zone-sub{font-size:11px;color:var(--text3);margin-top:3px;}
+
+/* NOTES */
+.notes-layout{display:grid;grid-template-columns:260px 1fr;gap:0;height:calc(100vh - 110px);background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;}
+.notes-list{border-right:0.5px solid var(--border);overflow-y:auto;}
+.note-list-item{padding:0.85rem 1rem;border-bottom:0.5px solid var(--border);cursor:pointer;transition:background 0.12s;}
+.note-list-item:hover{background:var(--bg);}
+.note-list-item.active{background:var(--g50);}
+.note-list-title{font-size:13px;font-weight:500;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.note-list-preview{font-size:11px;color:var(--text3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.note-list-date{font-size:10px;color:var(--text3);margin-top:2px;}
+.note-editor{display:flex;flex-direction:column;overflow:hidden;}
+.note-editor-header{padding:0.85rem 1.25rem;border-bottom:0.5px solid var(--border);display:flex;align-items:center;gap:10px;}
+.note-title-input{flex:1;background:none;border:none;outline:none;font-family:'DM Serif Display',serif;font-size:18px;color:var(--text);}
+.note-body-input{flex:1;padding:1.25rem;background:none;border:none;outline:none;font-family:'DM Sans',sans-serif;font-size:14px;color:var(--text);line-height:1.75;resize:none;}
+.note-placeholder{padding:1.25rem;font-size:13px;color:var(--text3);text-align:center;margin-top:2rem;}
+
+/* TOAST */
+.toast{position:fixed;bottom:1.5rem;right:1.5rem;background:var(--g900);color:#9FE1CB;font-size:13px;padding:10px 18px;border-radius:8px;z-index:999;transform:translateY(20px);opacity:0;transition:all 0.25s;pointer-events:none;}
+.toast.show{transform:translateY(0);opacity:1;}
+
+/* MOBILE NAV */
+.mobile-nav-toggle{display:none;background:none;border:none;font-size:20px;cursor:pointer;color:var(--text);}
+@media(max-width:640px){
+  .sidebar{position:fixed;left:-220px;top:0;bottom:0;z-index:100;transition:left 0.25s;box-shadow:none;}
+  .sidebar.open{left:0;box-shadow:4px 0 20px rgba(0,0,0,0.15);}
+  .mobile-nav-toggle{display:block;}
+  .notes-layout{grid-template-columns:1fr;height:auto;}
+  .notes-list{max-height:220px;}
+  .doc-grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));}
+}
+</style>
+</head>
+<body>
+
+<!-- LOCK SCREEN -->
+<div id="lock-screen">
+  <div class="lock-logo">Raw<span>Save</span></div>
+  <div class="lock-sub">Your secure personal vault</div>
+  <div class="lock-box">
+    <label>MASTER PASSWORD</label>
+    <input type="password" id="master-pw-input" placeholder="Enter your password" autocomplete="current-password"/>
+    <button class="lock-btn" onclick="unlock()">Unlock vault</button>
+    <div class="lock-err" id="lock-err"></div>
+    <div class="lock-hint">First time? Any password you enter becomes your master password.</div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">Raw<span>Save</span></div>
+    <div class="nav-section">Vault</div>
+    <div class="nav-item active" onclick="switchView('dashboard',this)">
+      <span class="nav-icon">🏠</span> Dashboard
+    </div>
+    <div class="nav-section">Sections</div>
+    <div class="nav-item" onclick="switchView('passwords',this)">
+      <span class="nav-icon">🔑</span> Passwords
+      <span class="nav-count" id="pw-count">0</span>
+    </div>
+    <div class="nav-item" onclick="switchView('notes',this)">
+      <span class="nav-icon">📝</span> Secure Notes
+      <span class="nav-count" id="note-count">0</span>
+    </div>
+    <div class="nav-item" onclick="switchView('documents',this)">
+      <span class="nav-icon">📄</span> Documents
+      <span class="nav-count" id="doc-count">0</span>
+    </div>
+    <div class="sidebar-footer">
+      <div class="lock-trigger" onclick="lockVault()">🔒 Lock vault</div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="topbar">
+      <button class="mobile-nav-toggle" onclick="toggleSidebar()">☰</button>
+      <h1 id="view-title">Dashboard</h1>
+      <div class="search-box">
+        <span style="font-size:13px;color:var(--text3)">🔍</span>
+        <input type="text" id="search-input" placeholder="Search vault…" oninput="handleSearch(this.value)"/>
+      </div>
+      <button class="btn btn-green" id="add-btn" onclick="openAddModal()">+ Add</button>
+    </div>
+    <div class="content">
+
+      <!-- DASHBOARD -->
+      <div class="view active" id="view-dashboard">
+        <div class="stats-row">
+          <div class="stat-card">
+            <div class="stat-card-label">Passwords</div>
+            <div class="stat-card-val" id="dash-pw-count">0</div>
+            <div class="stat-card-sub">stored securely</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">Secure Notes</div>
+            <div class="stat-card-val" id="dash-note-count">0</div>
+            <div class="stat-card-sub">encrypted</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">Documents</div>
+            <div class="stat-card-val" id="dash-doc-count">0</div>
+            <div class="stat-card-sub">files saved</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-label">Vault status</div>
+            <div class="stat-card-val" style="font-size:15px;color:var(--g400);margin-top:4px;">🔓 Unlocked</div>
+            <div class="stat-card-sub">protected</div>
+          </div>
+        </div>
+        <div class="section-header"><span class="section-title">Recently added</span></div>
+        <div class="item-table" id="recent-list">
+          <div class="empty-state"><div class="empty-icon">🗝️</div><div class="empty-msg">Nothing saved yet. Start by adding a password, note, or document.</div></div>
+        </div>
+      </div>
+
+      <!-- PASSWORDS -->
+      <div class="view" id="view-passwords">
+        <div class="section-header">
+          <span class="section-title">All passwords</span>
+        </div>
+        <div class="item-table" id="pw-list"></div>
+      </div>
+
+      <!-- NOTES -->
+      <div class="view" id="view-notes">
+        <div class="notes-layout">
+          <div class="notes-list" id="note-list-panel"></div>
+          <div class="note-editor" id="note-editor">
+            <div class="note-placeholder">Select a note to edit, or add a new one.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DOCUMENTS -->
+      <div class="view" id="view-documents">
+        <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="dropFile(event)">
+          <div class="drop-zone-icon">📁</div>
+          <div class="drop-zone-text">Click to upload or drag & drop files here</div>
+          <div class="drop-zone-sub">Any file type • Stored in browser</div>
+        </div>
+        <input type="file" id="file-input" multiple style="display:none" onchange="handleFileInput(this)"/>
+        <div class="doc-grid" id="doc-grid"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- PASSWORD MODAL -->
+<div class="modal-overlay" id="pw-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="pw-modal-title">Add password</span>
+      <button class="modal-close" onclick="closeModal('pw-modal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="field"><label>Service / Website</label><input type="text" id="pw-service" placeholder="e.g. Gmail, Netflix"/></div>
+      <div class="field"><label>Username / Email</label><input type="text" id="pw-username" placeholder="you@example.com"/></div>
+      <div class="field">
+        <label>Password</label>
+        <div class="pw-input-wrap">
+          <input type="password" id="pw-password" placeholder="Enter password" oninput="checkStrength(this.value)"/>
+          <button class="pw-toggle" type="button" onclick="togglePwVis('pw-password',this)">👁</button>
+        </div>
+        <div id="pw-strength-bar" class="pw-strength" style="width:0;background:var(--r600)"></div>
+      </div>
+      <div class="field"><label>Website URL (optional)</label><input type="url" id="pw-url" placeholder="https://"/></div>
+      <div class="field"><label>Notes (optional)</label><textarea id="pw-notes" placeholder="Any additional notes…"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('pw-modal')">Cancel</button>
+      <button class="btn btn-green" onclick="savePassword()">Save password</button>
+    </div>
+  </div>
+</div>
+
+<!-- NOTE MODAL -->
+<div class="modal-overlay" id="note-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Add secure note</span>
+      <button class="modal-close" onclick="closeModal('note-modal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="field"><label>Title</label><input type="text" id="note-title-inp" placeholder="Note title"/></div>
+      <div class="field"><label>Content</label><textarea id="note-body-inp" placeholder="Write your note here…" style="min-height:150px;"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('note-modal')">Cancel</button>
+      <button class="btn btn-green" onclick="saveNote()">Save note</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── STORAGE KEY & MASTER PASSWORD ─────────────────────────────────────────
+const STORE_KEY = 'rawsave_vault';
+const MASTER_KEY = 'rawsave_master';
+let vaultData = { passwords:[], notes:[], documents:[] };
+let currentView = 'dashboard';
+let editingPwId = null;
+let activeNoteId = null;
+
+function getStore(k){ try{return JSON.parse(localStorage.getItem(k))}catch{return null} }
+function setStore(k,v){ localStorage.setItem(k,JSON.stringify(v)); }
+
+// ── LOCK / UNLOCK ──────────────────────────────────────────────────────────
+function unlock(){
+  const pw = document.getElementById('master-pw-input').value.trim();
+  if(!pw){ showLockErr('Please enter a password.'); return; }
+  const stored = localStorage.getItem(MASTER_KEY);
+  if(!stored){ localStorage.setItem(MASTER_KEY, btoa(pw)); openVault(); return; }
+  if(btoa(pw) === stored){ openVault(); return; }
+  showLockErr('Incorrect password. Try again.');
+}
+function showLockErr(m){ document.getElementById('lock-err').textContent = m; }
+function openVault(){
+  const data = getStore(STORE_KEY);
+  if(data) vaultData = data;
+  document.getElementById('lock-screen').classList.add('hidden');
+  refreshAll();
+}
+function lockVault(){
+  document.getElementById('lock-screen').classList.remove('hidden');
+  document.getElementById('master-pw-input').value='';
+  document.getElementById('lock-err').textContent='';
+}
+document.getElementById('master-pw-input').addEventListener('keydown', e=>{ if(e.key==='Enter') unlock(); });
+
+// ── SAVE & REFRESH ─────────────────────────────────────────────────────────
+function save(){ setStore(STORE_KEY, vaultData); refreshAll(); }
+function refreshAll(){
+  updateCounts();
+  renderPasswords();
+  renderNotes();
+  renderDocuments();
+  renderDashboard();
+}
+function updateCounts(){
+  const p=vaultData.passwords.length, n=vaultData.notes.length, d=vaultData.documents.length;
+  document.getElementById('pw-count').textContent=p;
+  document.getElementById('note-count').textContent=n;
+  document.getElementById('doc-count').textContent=d;
+  document.getElementById('dash-pw-count').textContent=p;
+  document.getElementById('dash-note-count').textContent=n;
+  document.getElementById('dash-doc-count').textContent=d;
+}
+
+// ── NAVIGATION ─────────────────────────────────────────────────────────────
+const viewTitles={dashboard:'Dashboard',passwords:'Passwords',notes:'Secure Notes',documents:'Documents'};
+function switchView(name,el){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+name).classList.add('active');
+  if(el) el.classList.add('active');
+  currentView=name;
+  document.getElementById('view-title').textContent=viewTitles[name]||name;
+  document.getElementById('search-input').value='';
+  document.getElementById('sidebar').classList.remove('open');
+}
+function toggleSidebar(){ document.getElementById('sidebar').classList.toggle('open'); }
+
+// ── ADD BUTTON ─────────────────────────────────────────────────────────────
+function openAddModal(){
+  if(currentView==='passwords'||currentView==='dashboard'){ editingPwId=null; resetPwModal(); openModal('pw-modal'); }
+  else if(currentView==='notes'){ resetNoteModal(); openModal('note-modal'); }
+  else if(currentView==='documents'){ document.getElementById('file-input').click(); }
+}
+function openModal(id){ document.getElementById(id).classList.add('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(o=>o.addEventListener('click',function(e){ if(e.target===this) this.classList.remove('open'); }));
+
+// ── PASSWORDS ──────────────────────────────────────────────────────────────
+function resetPwModal(){
+  ['pw-service','pw-username','pw-password','pw-url','pw-notes'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('pw-strength-bar').style.width='0';
+  document.getElementById('pw-modal-title').textContent='Add password';
+}
+function savePassword(){
+  const service=document.getElementById('pw-service').value.trim();
+  const username=document.getElementById('pw-username').value.trim();
+  const password=document.getElementById('pw-password').value;
+  if(!service||!password){ showToast('Service and password are required.'); return; }
+  if(editingPwId){
+    const i=vaultData.passwords.findIndex(p=>p.id===editingPwId);
+    if(i>-1){ vaultData.passwords[i]={...vaultData.passwords[i],service,username,password,url:document.getElementById('pw-url').value,notes:document.getElementById('pw-notes').value,updated:Date.now()}; }
+  } else {
+    vaultData.passwords.unshift({id:uid(),service,username,password,url:document.getElementById('pw-url').value,notes:document.getElementById('pw-notes').value,created:Date.now(),updated:Date.now()});
+  }
+  closeModal('pw-modal'); save(); showToast(editingPwId?'Password updated!':'Password saved!'); editingPwId=null;
+}
+function renderPasswords(filter=''){
+  const el=document.getElementById('pw-list');
+  let list=vaultData.passwords;
+  if(filter) list=list.filter(p=>p.service.toLowerCase().includes(filter)||p.username.toLowerCase().includes(filter));
+  if(!list.length){ el.innerHTML=emptyState('🔑','No passwords saved yet.'); return; }
+  el.innerHTML=list.map(p=>`
+    <div class="item-row">
+      <div class="item-ico" style="background:var(--g50)">🔑</div>
+      <div class="item-body">
+        <div class="item-name">${esc(p.service)}</div>
+        <div class="item-meta">${esc(p.username)||'—'}</div>
+      </div>
+      <span class="pw-reveal" id="pw-reveal-${p.id}">••••••••</span>
+      <div class="item-actions">
+        <button class="icon-btn" title="Show/hide" onclick="toggleReveal('${p.id}','${esc(p.password)}')">👁</button>
+        <button class="icon-btn" title="Copy" onclick="copyText('${esc(p.password)}','Password copied!')">📋</button>
+        <button class="icon-btn" title="Edit" onclick="editPassword('${p.id}')">✏️</button>
+        <button class="icon-btn del" title="Delete" onclick="deleteItem('passwords','${p.id}')">🗑</button>
+      </div>
+    </div>`).join('');
+}
+function toggleReveal(id, pw){
+  const el=document.getElementById('pw-reveal-'+id);
+  el.textContent = el.textContent==='••••••••' ? pw : '••••••••';
+}
+function editPassword(id){
+  const p=vaultData.passwords.find(x=>x.id===id); if(!p) return;
+  editingPwId=id;
+  document.getElementById('pw-service').value=p.service;
+  document.getElementById('pw-username').value=p.username;
+  document.getElementById('pw-password').value=p.password;
+  document.getElementById('pw-url').value=p.url||'';
+  document.getElementById('pw-notes').value=p.notes||'';
+  document.getElementById('pw-modal-title').textContent='Edit password';
+  checkStrength(p.password);
+  openModal('pw-modal');
+}
+function checkStrength(pw){
+  let s=0;
+  if(pw.length>=8)s++;if(pw.length>=12)s++;
+  if(/[A-Z]/.test(pw))s++;if(/[0-9]/.test(pw))s++;if(/[^A-Za-z0-9]/.test(pw))s++;
+  const colors=['','#E24B4A','#EF9F27','#EF9F27','#1D9E75','#1D9E75'];
+  const widths=['0%','20%','40%','60%','80%','100%'];
+  const bar=document.getElementById('pw-strength-bar');
+  bar.style.width=widths[s]||'0%'; bar.style.background=colors[s]||'transparent';
+}
+function togglePwVis(inputId,btn){
+  const inp=document.getElementById(inputId);
+  inp.type=inp.type==='password'?'text':'password';
+  btn.textContent=inp.type==='password'?'👁':'🙈';
+}
+
+// ── NOTES ──────────────────────────────────────────────────────────────────
+function resetNoteModal(){
+  document.getElementById('note-title-inp').value='';
+  document.getElementById('note-body-inp').value='';
+}
+function saveNote(){
+  const title=document.getElementById('note-title-inp').value.trim()||'Untitled note';
+  const body=document.getElementById('note-body-inp').value.trim();
+  vaultData.notes.unshift({id:uid(),title,body,created:Date.now(),updated:Date.now()});
+  closeModal('note-modal'); save(); showToast('Note saved!');
+  setTimeout(()=>{ renderNoteList(); openNote(vaultData.notes[0].id); },50);
+}
+function renderNotes(){ renderNoteList(); if(activeNoteId) openNote(activeNoteId); }
+function renderNoteList(filter=''){
+  const panel=document.getElementById('note-list-panel');
+  let list=vaultData.notes;
+  if(filter) list=list.filter(n=>n.title.toLowerCase().includes(filter)||n.body.toLowerCase().includes(filter));
+  if(!list.length){ panel.innerHTML=`<div class="empty-state"><div class="empty-icon">📝</div><div class="empty-msg">No notes yet.</div></div>`; return; }
+  panel.innerHTML=list.map(n=>`
+    <div class="note-list-item${n.id===activeNoteId?' active':''}" onclick="openNote('${n.id}')">
+      <div class="note-list-title">${esc(n.title)}</div>
+      <div class="note-list-preview">${esc(n.body.substring(0,50))}</div>
+      <div class="note-list-date">${timeAgo(n.updated)}</div>
+    </div>`).join('');
+}
+function openNote(id){
+  activeNoteId=id;
+  const n=vaultData.notes.find(x=>x.id===id); if(!n) return;
+  renderNoteList();
+  document.getElementById('note-editor').innerHTML=`
+    <div class="note-editor-header">
+      <input class="note-title-input" value="${esc(n.title)}" placeholder="Title" oninput="updateNote('${id}','title',this.value)"/>
+      <button class="icon-btn del" onclick="deleteItem('notes','${id}')">🗑</button>
+    </div>
+    <textarea class="note-body-input" placeholder="Write your note…" oninput="updateNote('${id}','body',this.value)">${esc(n.body)}</textarea>`;
+}
+function updateNote(id,field,val){
+  const i=vaultData.notes.findIndex(n=>n.id===id); if(i<0) return;
+  vaultData.notes[i][field]=val; vaultData.notes[i].updated=Date.now();
+  setStore(STORE_KEY,vaultData); updateCounts();
+  document.querySelectorAll('.note-list-item').forEach((el,idx)=>{ if(vaultData.notes[idx]?.id===id){ el.querySelector('.note-list-title').textContent=field==='title'?val:vaultData.notes[idx].title; el.querySelector('.note-list-preview').textContent=field==='body'?val.substring(0,50):vaultData.notes[idx].body.substring(0,50); }});
+}
+
+// ── DOCUMENTS ──────────────────────────────────────────────────────────────
+function handleFileInput(input){ [...input.files].forEach(readFile); input.value=''; }
+function dragOver(e){ e.preventDefault(); document.getElementById('drop-zone').classList.add('drag-over'); }
+function dragLeave(){ document.getElementById('drop-zone').classList.remove('drag-over'); }
+function dropFile(e){ e.preventDefault(); dragLeave(); [...e.dataTransfer.files].forEach(readFile); }
+function readFile(file){
+  if(file.size > 5*1024*1024){ showToast('File too large (max 5MB)'); return; }
+  const reader=new FileReader();
+  reader.onload=function(e){
+    vaultData.documents.unshift({id:uid(),name:file.name,size:file.size,type:file.type,data:e.target.result,created:Date.now()});
+    save(); showToast(`"${file.name}" saved!`);
+  };
+  reader.readAsDataURL(file);
+}
+function renderDocuments(filter=''){
+  const grid=document.getElementById('doc-grid');
+  let list=vaultData.documents;
+  if(filter) list=list.filter(d=>d.name.toLowerCase().includes(filter));
+  if(!list.length){ grid.innerHTML=`<div style="color:var(--text3);font-size:13px;grid-column:1/-1;text-align:center;padding:1rem 0;">No documents yet. Upload one above.</div>`; return; }
+  grid.innerHTML=list.map(d=>`
+    <div class="doc-card">
+      <div class="doc-card-ico" style="background:${docColor(d.type)}">${docIcon(d.type)}</div>
+      <div class="doc-card-name" title="${esc(d.name)}">${esc(d.name)}</div>
+      <div class="doc-card-size">${formatSize(d.size)} · ${timeAgo(d.created)}</div>
+      <div class="doc-card-actions">
+        <button class="btn" style="font-size:11px;padding:4px 10px;" onclick="downloadDoc('${d.id}')">⬇ Download</button>
+        <button class="icon-btn del" onclick="deleteItem('documents','${d.id}')">🗑</button>
+      </div>
+    </div>`).join('');
+}
+function downloadDoc(id){
+  const d=vaultData.documents.find(x=>x.id===id); if(!d) return;
+  const a=document.createElement('a'); a.href=d.data; a.download=d.name; a.click();
+}
+function docIcon(t){
+  if(t.startsWith('image/')) return '🖼️';
+  if(t==='application/pdf') return '📕';
+  if(t.includes('word')) return '📘';
+  if(t.includes('sheet')||t.includes('excel')) return '📗';
+  if(t.startsWith('text/')) return '📄';
+  return '📦';
+}
+function docColor(t){
+  if(t.startsWith('image/')) return 'var(--p50)';
+  if(t==='application/pdf') return 'var(--r50)';
+  if(t.includes('word')) return 'var(--b50)';
+  if(t.includes('sheet')) return 'var(--green-leaf-50,#EAF3DE)';
+  return 'var(--a50)';
+}
+
+// ── DASHBOARD ──────────────────────────────────────────────────────────────
+function renderDashboard(){
+  const el=document.getElementById('recent-list');
+  const all=[
+    ...vaultData.passwords.map(p=>({...p,_type:'password'})),
+    ...vaultData.notes.map(n=>({...n,_type:'note'})),
+    ...vaultData.documents.map(d=>({...d,_type:'document'}))
+  ].sort((a,b)=>b.created-a.created).slice(0,6);
+  if(!all.length){ el.innerHTML=emptyState('🗝️','Nothing saved yet. Start by adding a password, note, or document.'); return; }
+  el.innerHTML=all.map(item=>{
+    if(item._type==='password') return `<div class="item-row"><div class="item-ico" style="background:var(--g50)">🔑</div><div class="item-body"><div class="item-name">${esc(item.service)}</div><div class="item-meta">Password · ${timeAgo(item.created)}</div></div></div>`;
+    if(item._type==='note') return `<div class="item-row"><div class="item-ico" style="background:var(--a50)">📝</div><div class="item-body"><div class="item-name">${esc(item.title)}</div><div class="item-meta">Note · ${timeAgo(item.created)}</div></div></div>`;
+    return `<div class="item-row"><div class="item-ico" style="background:var(--b50)">${docIcon(item.type)}</div><div class="item-body"><div class="item-name">${esc(item.name)}</div><div class="item-meta">Document · ${formatSize(item.size)}</div></div></div>`;
+  }).join('');
+}
+
+// ── DELETE ─────────────────────────────────────────────────────────────────
+function deleteItem(type,id){
+  if(!confirm('Delete this item? This cannot be undone.')) return;
+  vaultData[type]=vaultData[type].filter(x=>x.id!==id);
+  if(type==='notes'&&activeNoteId===id){ activeNoteId=null; document.getElementById('note-editor').innerHTML=`<div class="note-placeholder">Select a note to edit, or add a new one.</div>`; }
+  save(); showToast('Deleted.');
+}
+
+// ── SEARCH ─────────────────────────────────────────────────────────────────
+function handleSearch(q){
+  const v=q.toLowerCase();
+  if(currentView==='passwords') renderPasswords(v);
+  else if(currentView==='notes') renderNoteList(v);
+  else if(currentView==='documents') renderDocuments(v);
+}
+
+// ── UTILS ──────────────────────────────────────────────────────────────────
+function uid(){ return Math.random().toString(36).slice(2,10)+Date.now().toString(36); }
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function formatSize(b){ if(b<1024) return b+'B'; if(b<1048576) return (b/1024).toFixed(1)+'KB'; return (b/1048576).toFixed(1)+'MB'; }
+function timeAgo(ts){
+  const d=(Date.now()-ts)/1000;
+  if(d<60) return 'just now';
+  if(d<3600) return Math.floor(d/60)+'m ago';
+  if(d<86400) return Math.floor(d/3600)+'h ago';
+  return Math.floor(d/86400)+'d ago';
+}
+function emptyState(icon,msg){ return `<div class="empty-state"><div class="empty-icon">${icon}</div><div class="empty-msg">${msg}</div></div>`; }
+function copyText(text,msg){
+  navigator.clipboard.writeText(text).then(()=>showToast(msg||'Copied!')).catch(()=>showToast('Copy failed'));
+}
+function showToast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2200);
+}
+</script>
+</body>
+</html>
